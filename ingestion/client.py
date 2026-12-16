@@ -2,6 +2,7 @@
 
 import logging
 import time
+from datetime import date
 
 import httpx
 
@@ -11,20 +12,32 @@ logger = logging.getLogger(__name__)
 
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+WEATHER_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 
 # Same variables as the samples in data/samples/ (2026-12-06).
 WEATHER_HOURLY = ["temperature_2m", "relative_humidity_2m", "wind_speed_10m"]
 AIR_QUALITY_HOURLY = ["pm10", "pm2_5", "nitrogen_dioxide", "european_aqi"]
 
 
-def build_params(city: City, hourly: list[str]) -> dict:
-    """Query parameters for one Open-Meteo request; httpx encodes them into the URL."""
-    return {
+def build_params(
+    city: City,
+    hourly: list[str],
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> dict:
+    """Query parameters for one Open-Meteo request; httpx encodes them into the URL.
+    Without dates the API returns its default forecast window."""
+    params = {
         "latitude": city.latitude,
         "longitude": city.longitude,
         "hourly": ",".join(hourly),
         "timezone": city.timezone,
     }
+    if start_date is not None:
+        params["start_date"] = start_date.isoformat()
+    if end_date is not None:
+        params["end_date"] = end_date.isoformat()
+    return params
 
 
 def fetch(url: str, params: dict, timeout: float = 10.0) -> httpx.Response:

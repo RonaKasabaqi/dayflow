@@ -84,9 +84,47 @@ Short notes on what happened, what went wrong and what I learned. Newest entries
   station data).
 - ADRs 0001 (medallion), 0002 (httpx, psycopg, own retry), 0003 (idempotent bronze, monthly chunks).
 
+## 2026-12-18 – Sprint 2 planned, warm-up done
+
+- Plan for Sprint 2 (silver) in `docs/sprints/sprint-2.md`.
+- A1: smoke test `tests/test_cli.py` runs `python -m ingestion --help`. Checked by renaming `AIR_QUALITY_URL`:
+  only the smoke test failed, the other 14 tests still passed. This closes the gap from 2026-12-16.
+  - **Lesson:** after breaking code on purpose, undo it with `git restore <file>`, not by hand.
+    Fixing it by hand left two spaces before `=`, which Git counted as a change.
+- A2: checked Open-Meteo's terms. CC BY 4.0; free API is non-commercial only; 600/min, 5,000/h, 10,000/day.
+  Air quality data comes from CAMS and needs its own credit, not only Open-Meteo. Historical weather is ERA5
+  (Copernicus Climate Change Service). README and source inventory updated.
+- A3: `pandas==3.1.2` added.
+
+## 2026-12-23 – Looking inside bronze, and a timezone surprise
+
+- B1: first JSONB queries in `psql` (`->`, `->>`, `jsonb_object_keys`, `jsonb_array_length`).
+  - `hourly` holds `time` plus four lists: `pm10`, `pm2_5`, `nitrogen_dioxide`, `european_aqi`.
+  - JSONB does not keep key order. That is fine, values are always looked up by name.
+  - All lists in all 75 air rows have the same length, so values can be paired by position.
+    Silver will still check this, in case a future response is broken.
+  - No `null` values in the history: 0 of 52,560 for each of the 7 variables (air and weather).
+    The 2013 test request earlier had one missing value, so silver must still handle `null`.
+  - Times look like `2025-01-01T00:00`: no `Z`, no `+01:00`. They are "naive" (no timezone).
+- B2: expected `utc_offset_seconds` to be 3600 in January and 7200 in July (summer time).
+  **It is 3600 for every month.** Three checks:
+  1. March 2025 and October 2025 both have 744 hours. Real Belgrade local time would have 743 and 745.
+  2. 2025-03-30T02:00 exists in the data, although that hour does not exist in Belgrade (clocks jump to 03:00).
+     2025-10-26T02:00 appears only once, although in Belgrade it happens twice.
+  3. Fetched the same July day with `timezone=UTC` and compared PM10 hour by hour:
+     24 of 24 values match with a 1-hour shift, only 3 of 24 with a 2-hour shift.
+  - **Conclusion:** the times are not Belgrade wall-clock time. They are UTC plus a fixed offset for the
+    whole response, and that offset is in `utc_offset_seconds`.
+  - **Rule for silver:** `time_utc = time_local - utc_offset_seconds`, using each row's own offset.
+  - **What would have gone wrong:** `tz_localize("Europe/Belgrade")` would shift every summer hour by one
+    hour without any error, and fail on 2025-03-30T02:00 and 2025-10-26T02:00.
+  - **Lesson:** investigate the data before writing the transformation. A field we never used in Sprint 1
+    (`utc_offset_seconds`) turned out to be the key, and it was only available because bronze keeps the
+    full raw response.
+
 ## Open points
 
-- Smoke test that imports and runs the CLI.
-- `.gitattributes` to stop the LF/CRLF warnings.
-- License and rate limits for Open-Meteo in `docs/source-inventory.md`.
 - Silver must decide which row wins when the same month is stored twice with revised values (see ADR 0003).
+- Decide (C1): keep requesting `timezone=Europe/Belgrade`, or switch new requests to `timezone=UTC`.
+  Either way, silver must handle the existing rows with the offset rule.
+- The timezone rule and its evidence belong in ADR 0004.

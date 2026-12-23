@@ -47,8 +47,8 @@ Legend: ✍️ I write it · 🤝 we decide together, I write it · 🔧 Claude
 
 ### B. Explore before building
 
-- [ ] B1 ✍️ Inspect bronze with JSONB queries: keys, list lengths, `null` values
-- [ ] B2 🤝 Daylight-saving investigation: what does Open-Meteo return around the October 2025 change
+- [x] B1 ✍️ Inspect bronze with JSONB queries: keys, list lengths, `null` values
+- [x] B2 🤝 Daylight-saving investigation: what does Open-Meteo return around the October 2025 change
   (repeated hour?) and the March change (missing hour?). `utc_offset_seconds` is one value per response,
   which is wrong for part of those months.
 

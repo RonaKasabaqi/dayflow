@@ -54,9 +54,9 @@ Legend: ✍️ I write it · 🤝 we decide together, I write it · 🔧 Claude
 
 ### C. Design the silver tables
 
-- [ ] C1 🤝 Structure: one table or separate weather and air tables; forecast and history apart
-- [ ] C2 ✍️ `infra/postgres/init/03_silver.sql`: tables, types, primary key `(city, time_utc)`, constraints
-- [ ] C3 ✍️ Apply it to the running database with `psql -f` (init scripts only run on an empty volume)
+- [x] C1 🤝 Structure: one table or separate weather and air tables; forecast and history apart
+- [x] C2 ✍️ `infra/postgres/init/03_silver.sql`: tables, types, primary key `(city, time_utc)`, constraints
+- [x] C3 ✍️ Apply it to the running database with `psql -f` (init scripts only run on an empty volume)
 - [ ] C4 ✍️ ADR 0004: silver table design
 
 ### D. Transformation (pure functions, no database)

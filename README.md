@@ -31,6 +31,9 @@ Monthly mean PM10 for Prishtina, Prizren and Peja over two years, computed from 
 
 ![Monthly mean PM10](docs/img/pm10_monthly.png)
 
+Data: [Open-Meteo.com](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)),
+based on the Copernicus Atmosphere Monitoring Service (CAMS). Changed: hourly values aggregated to monthly means.
+
 - PM10 is far higher in winter than in summer. In Prishtina the monthly mean is roughly 10-13 µg/m³
   in May-August and rises to about 40 (winter 2024/25) and about 55 (December 2025).
 - Prishtina and Prizren follow each other closely; Peja is consistently lower. The reason is not yet
@@ -98,13 +101,19 @@ docs/               source inventory, decisions (ADRs), journal
 
 ## Data sources
 
-| Source                                                                    | Used for                       | License   |
-| ------------------------------------------------------------------------- | ------------------------------ | --------- |
-| [Open-Meteo](https://open-meteo.com) Forecast and Historical Weather APIs | temperature, humidity, wind    | CC BY 4.0 |
-| [Open-Meteo](https://open-meteo.com) Air Quality API                      | PM2.5, PM10, NO₂, European AQI | CC BY 4.0 |
+| Source | Used for | Based on | License |
+| --- | --- | --- | --- |
+| [Open-Meteo](https://open-meteo.com) Forecast API | weather forecast | national weather services | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Open-Meteo](https://open-meteo.com) Historical Weather API | temperature, humidity, wind (history) | ERA5, ERA5-Land, ECMWF IFS | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Open-Meteo](https://open-meteo.com) Air Quality API | PM2.5, PM10, NO₂, European AQI | CAMS European and global models | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
-Weather data by [Open-Meteo.com](https://open-meteo.com/). The values are model data
-(forecasts and reanalysis), not measurements from ground stations.
+Weather data by [Open-Meteo.com](https://open-meteo.com/).
+Air quality: CAMS European air quality forecasts, ENSEMBLE data, Copernicus Atmosphere Monitoring Service (CAMS).
+Historical weather: generated using Copernicus Climate Change Service information.
+
+The values are model data (forecasts and reanalysis), not measurements from ground stations.
+DayFlow transforms the data (silver) and aggregates it (gold, charts); the raw responses are kept unchanged in bronze.
+The free Open-Meteo API is for non-commercial use only; DayFlow is a non-commercial learning project.
 
 ## Status
 

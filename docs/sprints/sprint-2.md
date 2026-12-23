@@ -41,9 +41,9 @@ Legend: ✍️ I write it · 🤝 we decide together, I write it · 🔧 Claude
 
 ### A. Warm-up (Sprint 1 leftovers)
 
-- [ ] A1 ✍️ Smoke test for the CLI: import `ingestion.__main__` and run `--help`
-- [ ] A2 ✍️ Open-Meteo license and rate limits in `docs/source-inventory.md`
-- [ ] A3 🔧 Add `pandas` to `requirements.txt`
+- [x] A1 ✍️ Smoke test for the CLI: import `ingestion.__main__` and run `--help`
+- [x] A2 ✍️ Open-Meteo license and rate limits in `docs/source-inventory.md`
+- [x] A3 🔧 Add `pandas` to `requirements.txt`
 
 ### B. Explore before building
 

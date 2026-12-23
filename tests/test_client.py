@@ -2,6 +2,7 @@ import httpx
 import pytest
 
 import ingestion.client as client
+from ingestion.config import get_city
 
 
 def fake_fetch(outcomes):
@@ -55,3 +56,8 @@ def test_retries_timeout(monkeypatch, sleeps):
     response = client.fetch_with_retry("http://test", {})
     assert response.status_code == 200
     assert sleeps == [1.0]
+
+
+def test_build_params_requests_utc():
+    params = client.build_params(get_city("prishtina"), ["pm10"])
+    assert params["timezone"] == "UTC"

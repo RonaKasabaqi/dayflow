@@ -31,7 +31,7 @@ def build_params(
         "latitude": city.latitude,
         "longitude": city.longitude,
         "hourly": ",".join(hourly),
-        "timezone": city.timezone,
+        "timezone": "UTC",
     }
     if start_date is not None:
         params["start_date"] = start_date.isoformat()

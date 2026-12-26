@@ -16,3 +16,13 @@ def hourly_frame(response: dict) -> pd.DataFrame:
     df = df.rename(columns={"time": "time_local"})
     df["time_local"] = pd.to_datetime(df["time_local"])
     return df
+
+
+def add_time_utc(df: pd.DataFrame, utc_offset_seconds: int) -> pd.DataFrame:
+    """Add a time_utc column: time_local minus the response's own offset, labelled as UTC.
+    Open-Meteo times use one fixed offset per response (see ADR 0004), so never
+    localize them as Europe/Belgrade."""
+    df = df.copy()
+    offset = pd.to_timedelta(utc_offset_seconds, unit="s")
+    df["time_utc"] = (df["time_local"] - offset).dt.tz_localize("UTC")
+    return df

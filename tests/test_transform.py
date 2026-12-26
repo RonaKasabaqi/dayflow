@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from processing.transform import hourly_frame
+from processing.transform import add_time_utc, hourly_frame
 
 
 def make_response(hourly: dict) -> dict:
@@ -40,3 +40,34 @@ def test_hourly_frame_rejects_lists_of_different_length():
     })
     with pytest.raises(ValueError, match="differ in length"):
         hourly_frame(response)
+
+
+def test_add_time_utc_summer_uses_response_offset():
+    # Evidence from B2: bronze 2025-07-01T00:00 (offset 3600) matched UTC 2025-06-30 23:00.
+    df = hourly_frame(make_response({"time": ["2025-07-01T00:00"], "pm10": [8.6]}))
+    df = add_time_utc(df, 3600)
+    assert df["time_utc"][0] == pd.Timestamp("2025-06-30 23:00", tz="UTC")
+
+
+def test_add_time_utc_handles_dst_hours():
+    # 2025-03-30T02:00 does not exist in Belgrade, 2025-10-26T02:00 happens twice there.
+    # With the fixed offset both are ordinary hours and must not crash.
+    df = hourly_frame(make_response({"time": ["2025-03-30T02:00", "2025-10-26T02:00"], "pm10": [1.0, 2.0]}))
+    df = add_time_utc(df, 3600)
+    assert list(df["time_utc"]) == [
+        pd.Timestamp("2025-03-30 01:00", tz="UTC"),
+        pd.Timestamp("2025-10-26 01:00", tz="UTC"),
+    ]
+
+
+def test_add_time_utc_offset_zero_keeps_time():
+    # New requests use timezone=UTC, so the offset is 0 and the clock time stays the same.
+    df = hourly_frame(make_response({"time": ["2026-12-24T12:00"], "pm10": [5.0]}))
+    df = add_time_utc(df, 0)
+    assert df["time_utc"][0] == pd.Timestamp("2026-12-24 12:00", tz="UTC")
+
+
+def test_add_time_utc_does_not_change_input():
+    df = hourly_frame(make_response(THREE_HOURS))
+    add_time_utc(df, 3600)
+    assert "time_utc" not in df.columns

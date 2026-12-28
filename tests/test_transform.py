@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from processing.transform import add_time_utc, hourly_frame
+from processing.transform import add_time_utc, hourly_frame, keep_latest
 
 
 def make_response(hourly: dict) -> dict:
@@ -71,3 +71,47 @@ def test_add_time_utc_does_not_change_input():
     df = hourly_frame(make_response(THREE_HOURS))
     add_time_utc(df, 3600)
     assert "time_utc" not in df.columns
+
+
+def make_rows(rows: list[tuple]) -> pd.DataFrame:
+    """Rows of (city, time_utc, pm10, bronze_id, ingested_at)."""
+    df = pd.DataFrame(rows, columns=["city", "time_utc", "pm10", "bronze_id", "ingested_at"])
+    df["time_utc"] = pd.to_datetime(df["time_utc"], utc=True)
+    df["ingested_at"] = pd.to_datetime(df["ingested_at"], utc=True)
+    return df
+
+
+OLDER = ("prishtina", "2025-01-01 00:00", 45.2, 16, "2026-12-16 14:00")
+NEWER = ("prishtina", "2025-01-01 00:00", 46.1, 250, "2027-02-01 09:00")
+
+
+def test_keep_latest_newer_ingestion_wins():
+    result = keep_latest(make_rows([OLDER, NEWER]))
+    assert len(result) == 1
+    assert result["pm10"][0] == 46.1
+
+
+def test_keep_latest_does_not_depend_on_input_order():
+    result = keep_latest(make_rows([NEWER, OLDER]))
+    assert len(result) == 1
+    assert result["pm10"][0] == 46.1
+
+
+def test_keep_latest_keeps_different_cities_and_hours():
+    result = keep_latest(make_rows([
+        ("prishtina", "2025-01-01 01:00", 47.8, 16, "2026-12-16 14:00"),
+        ("peja", "2025-01-01 00:00", 30.0, 17, "2026-12-16 14:00"),
+        ("prishtina", "2025-01-01 00:00", 45.2, 16, "2026-12-16 14:00"),
+    ]))
+    assert len(result) == 3
+    assert list(result["city"]) == ["peja", "prishtina", "prishtina"]
+    assert list(result["time_utc"].dt.hour) == [0, 0, 1]
+
+
+def test_keep_latest_same_ingested_at_uses_bronze_id():
+    result = keep_latest(make_rows([
+        ("prishtina", "2025-01-01 00:00", 9.0, 9, "2026-12-16 14:00"),
+        ("prishtina", "2025-01-01 00:00", 5.0, 5, "2026-12-16 14:00"),
+    ]))
+    assert len(result) == 1
+    assert result["bronze_id"][0] == 9

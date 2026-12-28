@@ -26,3 +26,11 @@ def add_time_utc(df: pd.DataFrame, utc_offset_seconds: int) -> pd.DataFrame:
     offset = pd.to_timedelta(utc_offset_seconds, unit="s")
     df["time_utc"] = (df["time_local"] - offset).dt.tz_localize("UTC")
     return df
+
+
+def keep_latest(df: pd.DataFrame) -> pd.DataFrame:
+    """One row per (city, time_utc): the row from the most recently ingested bronze
+    response wins. bronze_id breaks ties, so the result is the same on every run."""
+    df = df.sort_values(["ingested_at", "bronze_id"])
+    df = df.drop_duplicates(subset=["city", "time_utc"], keep="last")
+    return df.sort_values(["city", "time_utc"]).reset_index(drop=True)

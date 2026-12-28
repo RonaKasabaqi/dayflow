@@ -61,9 +61,9 @@ Legend: ✍️ I write it · 🤝 we decide together, I write it · 🔧 Claude
 
 ### D. Transformation (pure functions, no database)
 
-- [ ] D1 ✍️ Unpack one bronze response into a DataFrame, one row per hour
-- [ ] D2 ✍️ Convert local time to UTC, including daylight-saving hours (based on B2)
-- [ ] D3 ✍️ Deduplicate: for the same city and hour, the latest `ingested_at` wins (see ADR 0003)
+- [x] D1 ✍️ Unpack one bronze response into a DataFrame, one row per hour
+- [x] D2 ✍️ Convert local time to UTC, including daylight-saving hours (based on B2)
+- [x] D3 ✍️ Deduplicate: for the same city and hour, the latest `ingested_at` wins (see ADR 0003)
 - [ ] D4 🤝 Validation rules: PM ≥ 0, humidity 0–100, realistic temperature, no duplicate or missing hours
 - [ ] D5 🤝 Bad rows: drop and log, set to `NULL`, or a quarantine table → ADR 0005
 
@@ -76,7 +76,7 @@ Legend: ✍️ I write it · 🤝 we decide together, I write it · 🔧 Claude
 ### F. Tests (written together with D and E, not at the end)
 
 - [ ] F1 ✍️ Tests for D1–D4 with a small hand-made bronze response
-- [ ] F2 ✍️ Daylight-saving test across the October change
+- [x] F2 ✍️ Daylight-saving test across the October change
 - [ ] F3 ✍️ Break the code on purpose and watch the tests fail
 
 ### G. Close the sprint

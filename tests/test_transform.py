@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from processing.transform import add_time_utc, hourly_frame, keep_latest
+from processing.transform import add_time_utc, hourly_frame, keep_latest, null_impossible
 
 
 def make_response(hourly: dict) -> dict:
@@ -115,3 +115,71 @@ def test_keep_latest_same_ingested_at_uses_bronze_id():
     ]))
     assert len(result) == 1
     assert result["bronze_id"][0] == 9
+
+
+def test_null_impossible_replaces_negative_pm():
+    df = make_rows([("prishtina", "2025-01-01 00:00", -3.0, 16, "2026-12-16 14:00")])
+    cleaned, issues = null_impossible(df)
+    assert pd.isna(cleaned["pm10"][0])
+    assert len(issues) == 1
+    assert issues[0]["column"] == "pm10"
+    assert issues[0]["value"] == -3.0
+    assert issues[0]["bronze_id"] == 16
+
+
+def test_null_impossible_keeps_good_and_missing_values():
+    df = make_rows([
+        ("prishtina", "2025-01-01 00:00", 45.2, 16, "2026-12-16 14:00"),
+        ("prishtina", "2025-01-01 01:00", None, 16, "2026-12-16 14:00"),
+    ])
+    cleaned, issues = null_impossible(df)
+    assert cleaned["pm10"][0] == 45.2
+    assert pd.isna(cleaned["pm10"][1])
+    assert issues == []
+
+
+def test_null_impossible_checks_upper_limit_and_only_bad_column():
+    df = pd.DataFrame({
+        "city": ["prishtina", "prishtina"],
+        "time_utc": pd.to_datetime(["2025-07-01 00:00", "2025-07-01 01:00"], utc=True),
+        "relative_humidity_2m": [104.0, 80.0],
+        "temperature_2m": [25.0, 24.0],
+        "bronze_id": [20, 20],
+    })
+    cleaned, issues = null_impossible(df)
+    assert pd.isna(cleaned["relative_humidity_2m"][0])
+    assert cleaned["relative_humidity_2m"][1] == 80.0
+    assert list(cleaned["temperature_2m"]) == [25.0, 24.0]
+    assert [i["column"] for i in issues] == ["relative_humidity_2m"]
+
+
+def test_null_impossible_limits_are_inclusive():
+    df = pd.DataFrame({
+        "city": ["peja"] * 3,
+        "time_utc": pd.to_datetime(["2025-01-01 00:00", "2025-01-01 01:00", "2025-01-01 02:00"], utc=True),
+        "relative_humidity_2m": [0.0, 100.0, 50.0],
+        "pm10": [0.0, 1.0, 2.0],
+        "bronze_id": [21, 21, 21],
+    })
+    _, issues = null_impossible(df)
+    assert issues == []
+
+
+def test_null_impossible_works_on_integer_column():
+    # The API sends european_aqi as whole numbers, so Pandas reads it as integers.
+    df = pd.DataFrame({
+        "city": ["peja", "peja"],
+        "time_utc": pd.to_datetime(["2025-01-01 00:00", "2025-01-01 01:00"], utc=True),
+        "european_aqi": [25, -1],
+        "bronze_id": [22, 22],
+    })
+    cleaned, issues = null_impossible(df)
+    assert cleaned["european_aqi"][0] == 25
+    assert pd.isna(cleaned["european_aqi"][1])
+    assert len(issues) == 1
+
+
+def test_null_impossible_does_not_change_input():
+    df = make_rows([("prishtina", "2025-01-01 00:00", -3.0, 16, "2026-12-16 14:00")])
+    null_impossible(df)
+    assert df["pm10"][0] == -3.0

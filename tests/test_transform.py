@@ -1,7 +1,13 @@
 import pandas as pd
 import pytest
 
-from processing.transform import add_time_utc, hourly_frame, keep_latest, null_impossible
+from processing.transform import (
+    add_time_utc,
+    flag_suspicious,
+    hourly_frame,
+    keep_latest,
+    null_impossible,
+)
 
 
 def make_response(hourly: dict) -> dict:
@@ -183,3 +189,35 @@ def test_null_impossible_does_not_change_input():
     df = make_rows([("prishtina", "2025-01-01 00:00", -3.0, 16, "2026-12-16 14:00")])
     null_impossible(df)
     assert df["pm10"][0] == -3.0
+
+
+def test_flag_suspicious_reports_but_keeps_value():
+    df = make_rows([
+        ("prishtina", "2025-12-19 22:00", 297.2, 30, "2026-12-18 10:00"),
+        ("prishtina", "2025-12-19 23:00", 750.0, 30, "2026-12-18 10:00"),
+    ])
+    issues = flag_suspicious(df)
+    assert [i["value"] for i in issues] == [750.0]
+    assert df["pm10"][1] == 750.0
+
+
+def test_flag_suspicious_checks_low_temperature():
+    df = pd.DataFrame({
+        "city": ["peja", "peja"],
+        "time_utc": pd.to_datetime(["2025-01-10 05:00", "2025-01-10 06:00"], utc=True),
+        "temperature_2m": [-11.2, -40.0],
+        "bronze_id": [31, 31],
+    })
+    issues = flag_suspicious(df)
+    assert [(i["column"], i["value"]) for i in issues] == [("temperature_2m", -40.0)]
+
+
+def test_suspicious_limits_are_inside_impossible_limits():
+    # A suspicious limit outside the impossible range could never fire.
+    from processing.transform import IMPOSSIBLE_LIMITS, SUSPICIOUS_LIMITS
+    for column, (low, high) in SUSPICIOUS_LIMITS.items():
+        impossible_low, impossible_high = IMPOSSIBLE_LIMITS[column]
+        if low is not None and impossible_low is not None:
+            assert low > impossible_low, column
+        if high is not None and impossible_high is not None:
+            assert high < impossible_high, column

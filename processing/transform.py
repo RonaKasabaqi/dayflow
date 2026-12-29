@@ -15,6 +15,18 @@ IMPOSSIBLE_LIMITS = {
     "temperature_2m": (-60, 60),
 }
 
+# Values outside these limits are possible but unlikely: they are kept and reported (ADR 0005).
+# About twice the most extreme value in two years of history (2024-12 to 2026-11), so real
+# events such as winter smog do not trigger them.
+SUSPICIOUS_LIMITS = {
+    "pm10": (None, 600),
+    "pm2_5": (None, 500),
+    "nitrogen_dioxide": (None, 200),
+    "european_aqi": (None, 300),
+    "temperature_2m": (-35, 45),
+    "wind_speed_10m": (None, 100),
+}
+
 
 def hourly_frame(response: dict) -> pd.DataFrame:
     """One bronze response -> one row per hour.
@@ -49,28 +61,51 @@ def keep_latest(df: pd.DataFrame) -> pd.DataFrame:
     return df.sort_values(["city", "time_utc"]).reset_index(drop=True)
 
 
+def _out_of_range(values: pd.Series, low: float | None, high: float | None) -> pd.Series:
+    """True where a value is below low or above high. Missing values are never out of range."""
+    bad = pd.Series(False, index=values.index)
+    if low is not None:
+        bad |= values < low
+    if high is not None:
+        bad |= values > high
+    return bad
+
+
+def _issues(df: pd.DataFrame, bad: pd.Series, column: str) -> list[dict]:
+    """One issue per flagged row, with what is needed to find it again in bronze."""
+    return [
+        {
+            "city": row["city"],
+            "time_utc": row["time_utc"],
+            "column": column,
+            "value": row[column],
+            "bronze_id": row["bronze_id"],
+        }
+        for _, row in df[bad].iterrows()
+    ]
+
+
 def null_impossible(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
     """Set values outside IMPOSSIBLE_LIMITS to NULL (ADR 0005).
-    Returns the cleaned DataFrame and one issue per replaced value.
-    Missing values are not issues: NaN compared with a limit is always False."""
+    Returns the cleaned DataFrame and one issue per replaced value."""
     df = df.copy()
     issues = []
     for column, (low, high) in IMPOSSIBLE_LIMITS.items():
         if column not in df.columns:
             continue
         values = df[column].astype("float64")
-        bad = pd.Series(False, index=df.index)
-        if low is not None:
-            bad |= values < low
-        if high is not None:
-            bad |= values > high
-        for _, row in df[bad].iterrows():
-            issues.append({
-                "city": row["city"],
-                "time_utc": row["time_utc"],
-                "column": column,
-                "value": row[column],
-                "bronze_id": row["bronze_id"],
-            })
+        bad = _out_of_range(values, low, high)
+        issues += _issues(df, bad, column)
         df[column] = values.mask(bad)
     return df, issues
+
+
+def flag_suspicious(df: pd.DataFrame) -> list[dict]:
+    """Report values outside SUSPICIOUS_LIMITS (ADR 0005). Does not change anything."""
+    issues = []
+    for column, (low, high) in SUSPICIOUS_LIMITS.items():
+        if column not in df.columns:
+            continue
+        bad = _out_of_range(df[column].astype("float64"), low, high)
+        issues += _issues(df, bad, column)
+    return issues

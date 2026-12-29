@@ -70,7 +70,7 @@ Legend: ✍️ I write it · 🤝 we decide together, I write it · 🔧 Claude
 ### E. Load and run
 
 - [x] E1 ✍️ Idempotent load with `INSERT ... ON CONFLICT (city, time_utc) DO UPDATE`
-- [ ] E2 ✍️ CLI: `python -m processing --city all`
+- [x] E2 ✍️ CLI: `python -m processing --city all`
 - [ ] E3 ✍️ Reconcile silver with bronze: row counts per city and source, gap check
 
 ### F. Tests (written together with D and E, not at the end)

@@ -61,6 +61,21 @@ def keep_latest(df: pd.DataFrame) -> pd.DataFrame:
     return df.sort_values(["city", "time_utc"]).reset_index(drop=True)
 
 
+def frame_from_bronze(rows: list[tuple]) -> pd.DataFrame:
+    """Bronze rows (id, city, ingested_at, response) -> one DataFrame with one row per
+    city and hour, times in UTC, latest version per hour (D1-D3)."""
+    parts = []
+    for bronze_id, city, ingested_at, response in rows:
+        df = add_time_utc(hourly_frame(response), response["utc_offset_seconds"])
+        df["city"] = city
+        df["bronze_id"] = bronze_id
+        df["ingested_at"] = ingested_at
+        parts.append(df)
+    if not parts:
+        return pd.DataFrame(columns=["city", "time_utc", "bronze_id", "ingested_at"])
+    return keep_latest(pd.concat(parts, ignore_index=True))
+
+
 def _out_of_range(values: pd.Series, low: float | None, high: float | None) -> pd.Series:
     """True where a value is below low or above high. Missing values are never out of range."""
     bad = pd.Series(False, index=values.index)

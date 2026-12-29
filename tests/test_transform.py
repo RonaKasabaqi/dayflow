@@ -4,6 +4,7 @@ import pytest
 from processing.transform import (
     add_time_utc,
     flag_suspicious,
+    frame_from_bronze,
     hourly_frame,
     keep_latest,
     null_impossible,
@@ -221,3 +222,37 @@ def test_suspicious_limits_are_inside_impossible_limits():
             assert low > impossible_low, column
         if high is not None and impossible_high is not None:
             assert high < impossible_high, column
+
+
+def bronze_row(bronze_id, city, ingested_at, offset, times, pm10):
+    response = {"utc_offset_seconds": offset, "hourly": {"time": times, "pm10": pm10}}
+    return (bronze_id, city, pd.Timestamp(ingested_at, tz="UTC"), response)
+
+
+def test_frame_from_bronze_combines_rows_and_converts_time():
+    rows = [
+        bronze_row(1, "prishtina", "2026-12-16 14:00", 3600, ["2025-01-01T00:00", "2025-01-01T01:00"], [45.2, 47.8]),
+        bronze_row(2, "peja", "2026-12-16 14:00", 3600, ["2025-01-01T00:00"], [30.0]),
+    ]
+    df = frame_from_bronze(rows)
+    assert len(df) == 3
+    assert list(df["city"]) == ["peja", "prishtina", "prishtina"]
+    assert df["time_utc"][0] == pd.Timestamp("2024-12-31 23:00", tz="UTC")
+    assert list(df["bronze_id"]) == [2, 1, 1]
+
+
+def test_frame_from_bronze_old_and_new_offsets_meet_in_utc():
+    # Old rows use offset 3600, new UTC rows use 0. The same UTC hour must collapse to one row,
+    # and the newer response wins.
+    rows = [
+        bronze_row(10, "prishtina", "2026-12-16 14:00", 3600, ["2025-01-01T00:00"], [45.2]),
+        bronze_row(20, "prishtina", "2027-02-01 09:00", 0, ["2024-12-31T23:00"], [46.1]),
+    ]
+    df = frame_from_bronze(rows)
+    assert len(df) == 1
+    assert df["pm10"][0] == 46.1
+    assert df["bronze_id"][0] == 20
+
+
+def test_frame_from_bronze_empty():
+    assert len(frame_from_bronze([])) == 0

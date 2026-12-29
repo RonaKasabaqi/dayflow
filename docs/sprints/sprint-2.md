@@ -64,12 +64,12 @@ Legend: ✍️ I write it · 🤝 we decide together, I write it · 🔧 Claude
 - [x] D1 ✍️ Unpack one bronze response into a DataFrame, one row per hour
 - [x] D2 ✍️ Convert local time to UTC, including daylight-saving hours (based on B2)
 - [x] D3 ✍️ Deduplicate: for the same city and hour, the latest `ingested_at` wins (see ADR 0003)
-- [ ] D4 🤝 Validation rules: PM ≥ 0, humidity 0–100, realistic temperature, no duplicate or missing hours
-- [ ] D5 🤝 Bad rows: drop and log, set to `NULL`, or a quarantine table → ADR 0005
+- [x] D4 🤝 Validation rules: PM ≥ 0, humidity 0–100, realistic temperature, no duplicate or missing hours
+- [x] D5 🤝 Bad rows: drop and log, set to `NULL`, or a quarantine table → ADR 0005
 
 ### E. Load and run
 
-- [ ] E1 ✍️ Idempotent load with `INSERT ... ON CONFLICT (city, time_utc) DO UPDATE`
+- [x] E1 ✍️ Idempotent load with `INSERT ... ON CONFLICT (city, time_utc) DO UPDATE`
 - [ ] E2 ✍️ CLI: `python -m processing --city all`
 - [ ] E3 ✍️ Reconcile silver with bronze: row counts per city and source, gap check
 
